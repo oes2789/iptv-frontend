@@ -31,6 +31,7 @@
             user-select: none;
             height: 100vh;
             width: 100vw;
+            cursor: none;
         }
 
         /* TV Focus Highlight System */
@@ -402,6 +403,12 @@
             setupIntersectionObserver();
             setupSearchDebounce();
             setupKeyboardNavigation();
+            window.history.pushState(null, null, window.location.href);
+
+window.addEventListener('popstate', function () {
+    goBack();
+    window.history.pushState(null, null, window.location.href);
+});
             
             // Auto Login Check
             const saved = localStorage.getItem('iptv_auth');
@@ -1203,7 +1210,7 @@
                 autoplay: true,
                 controls: true,
                 fluid: false,
-                sources: [{ src: streamUrl, type: type === 'live' ? 'application/x-mpegURL' : 'video/mp4' }]
+                sources: [{ src: streamUrl, type: type === streamUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' }]
             });
 
             if(startTime > 0) {
@@ -1340,7 +1347,7 @@
 
                 if (bestMatch) {
                     bestMatch.focus();
-                    bestMatch.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                    bestMatch.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }
             });
         }
