@@ -1286,18 +1286,27 @@ transform: scale(1.1);
 
         // --- Video Player System ---
         function generateStreamUrl(streamId, type, itemData) {
-            let baseUrl = state.auth.url;
-            if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
-            
-            if(type === 'live') {
-                return `${baseUrl}/live/${state.auth.user}/${state.auth.pass}/${streamId}.m3u8`;
-            }
-            
-            const ext = (itemData && itemData.container_extension) ? `.${itemData.container_extension}` : '.mp4';
-            
-            if(type === 'vod') return `${baseUrl}/movie/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
-            if(type === 'series') return `${baseUrl}/series/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
-        }
+
+let baseUrl = state.auth.url;
+if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+
+if(type === 'live'){
+return `https://iptv-backend-x9dp.onrender.com/stream/live?url=${encodeURIComponent(baseUrl)}&user=${state.auth.user}&pass=${state.auth.pass}&id=${streamId}`;
+}
+
+const ext = (itemData && itemData.container_extension)
+? `.${itemData.container_extension}`
+: '.mp4';
+
+if(type === 'vod'){
+return `https://iptv-backend-x9dp.onrender.com/stream/movie?url=${encodeURIComponent(baseUrl)}&user=${state.auth.user}&pass=${state.auth.pass}&id=${streamId}`;
+}
+
+if(type === 'series'){
+return `https://iptv-backend-x9dp.onrender.com/stream/series?url=${encodeURIComponent(baseUrl)}&user=${state.auth.user}&pass=${state.auth.pass}&id=${streamId}`;
+}
+
+}
 
         function playMedia(streamId, type, itemData, startTime = 0) {
             els.modal.main.classList.add('hidden');
