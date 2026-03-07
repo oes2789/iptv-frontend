@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
- <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, maximum-scale=1.0">
     <title>IPTV Pro Web Player</title>
     
     <!-- Tailwind CSS for rapid UI styling -->
@@ -1285,28 +1285,19 @@ transform: scale(1.1);
         }
 
         // --- Video Player System ---
-  function generateStreamUrl(streamId, type, itemData) {
-
-let baseUrl = state.auth.url;
-if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
-
-let stream;
-
-if(type === 'live'){
-stream = `${baseUrl}/live/${state.auth.user}/${state.auth.pass}/${streamId}.m3u8`;
-}
-
-if(type === 'vod'){
-stream = `${baseUrl}/movie/${state.auth.user}/${state.auth.pass}/${streamId}.mp4`;
-}
-
-if(type === 'series'){
-stream = `${baseUrl}/series/${state.auth.user}/${state.auth.pass}/${streamId}.mp4`;
-}
-
-return `https://corsproxy.io/?${encodeURIComponent(stream)}`;
-
-}
+        function generateStreamUrl(streamId, type, itemData) {
+            let baseUrl = state.auth.url;
+            if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+            
+            if(type === 'live') {
+                return `${baseUrl}/live/${state.auth.user}/${state.auth.pass}/${streamId}.m3u8`;
+            }
+            
+            const ext = (itemData && itemData.container_extension) ? `.${itemData.container_extension}` : '.mp4';
+            
+            if(type === 'vod') return `${baseUrl}/movie/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
+            if(type === 'series') return `${baseUrl}/series/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
+        }
 
         function playMedia(streamId, type, itemData, startTime = 0) {
             els.modal.main.classList.add('hidden');
