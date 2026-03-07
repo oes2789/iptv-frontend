@@ -1285,19 +1285,24 @@ transform: scale(1.1);
         }
 
         // --- Video Player System ---
-        function generateStreamUrl(streamId, type, itemData) {
-            let baseUrl = state.auth.url;
-            if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
-            
-            if(type === 'live') {
-                return `${baseUrl}/live/${state.auth.user}/${state.auth.pass}/${streamId}.m3u8`;
-            }
-            
-            const ext = (itemData && itemData.container_extension) ? `.${itemData.container_extension}` : '.mp4';
-            
-            if(type === 'vod') return `${baseUrl}/movie/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
-            if(type === 'series') return `${baseUrl}/series/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
-        }
+       function generateStreamUrl(streamId, type, itemData) {
+    let baseUrl = state.auth.url;
+    if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+    
+    let rawUrl = '';
+    
+    // 1. Generate the standard IPTV video link
+    if(type === 'live') {
+        rawUrl = `${baseUrl}/live/${state.auth.user}/${state.auth.pass}/${streamId}.m3u8`;
+    } else {
+        const ext = (itemData && itemData.container_extension) ? `.${itemData.container_extension}` : '.mp4';
+        if(type === 'vod') rawUrl = `${baseUrl}/movie/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
+        if(type === 'series') rawUrl = `${baseUrl}/series/${state.auth.user}/${state.auth.pass}/${streamId}${ext}`;
+    }
+
+    // 2. Wrap the link in a public video CORS proxy so the browser doesn't block it
+    return `https://corsproxy.io/?url=${encodeURIComponent(rawUrl)}`;
+}
 
         function playMedia(streamId, type, itemData, startTime = 0) {
             els.modal.main.classList.add('hidden');
