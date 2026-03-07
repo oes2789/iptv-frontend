@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0, maximum-scale=1.0">
     <title>IPTV Pro Web Player</title>
     
     <!-- Tailwind CSS for rapid UI styling -->
@@ -22,17 +22,19 @@
             --focus-outline: #ffffff;
             --focus-glow: rgba(255, 255, 255, 0.4);
         }
-
-        body {
-            background: radial-gradient(circle at top center, #1a233a 0%, var(--bg-color) 100%);
-            color: white;
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            overflow: hidden; /* Prevent body scroll, handle scroll in containers */
-            user-select: none;
-            height: 100vh;
-            width: 100vw;
-            cursor: none;
-        }
+html, body {
+width: 1920px;
+height: 1080px;
+margin: 0;
+overflow: hidden;
+}
+body {
+    background: radial-gradient(circle at top center, #1a233a 0%, var(--bg-color) 100%);
+    color: white;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+}
+        
 
         /* TV Focus Highlight System */
         .focusable {
@@ -94,6 +96,9 @@
         #player-wrapper { background: black; z-index: 100; }
         #video-container { width: 100%; height: 100%; }
         .vjs-tech { outline: none; }
+        .focusable:focus {
+    outline-offset: 4px;
+}
     </style>
 </head>
 <body>
@@ -398,17 +403,39 @@
 
         // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
+        if (window.tizen) {
+
+    try {
+        tizen.tvinputdevice.registerKeyBatch([
+            "MediaPlay",
+            "MediaPause",
+            "MediaPlayPause",
+            "MediaStop",
+            "ColorF0Red",
+            "ColorF1Green",
+            "ColorF2Yellow",
+            "ColorF3Blue"
+        ]);
+    } catch(e) {
+        console.log(e);
+    }
+
+}
             initClock();
             loadFavorites();
             setupIntersectionObserver();
             setupSearchDebounce();
             setupKeyboardNavigation();
-            window.history.pushState(null, null, window.location.href);
-
-window.addEventListener('popstate', function () {
-    goBack();
-    window.history.pushState(null, null, window.location.href);
-});
+            if (window.tizen && tizen.tvinputdevice) {
+    tizen.tvinputdevice.registerKey('MediaPlay');
+    tizen.tvinputdevice.registerKey('MediaPause');
+    tizen.tvinputdevice.registerKey('MediaPlayPause');
+    tizen.tvinputdevice.registerKey('MediaStop');
+    tizen.tvinputdevice.registerKey('ColorF0Red');
+    tizen.tvinputdevice.registerKey('ColorF1Green');
+    tizen.tvinputdevice.registerKey('ColorF2Yellow');
+    tizen.tvinputdevice.registerKey('ColorF3Blue');
+}
             
             // Auto Login Check
             const saved = localStorage.getItem('iptv_auth');
@@ -435,7 +462,7 @@ window.addEventListener('popstate', function () {
             
             // Reset focus logic
             setTimeout(() => {
-                const firstFocusable = document.querySelector(`#${screenId} .focusable:not(.hidden)`);
+                const firstFocusable = document.querySelector(`#${screenId} .focusable`);
                 if(firstFocusable) firstFocusable.focus();
             }, 50);
         }
@@ -514,7 +541,7 @@ window.addEventListener('popstate', function () {
     }
 }
 
-       // --- Login & Auth ---
+        // --- Login & Auth ---
         els.login.form.addEventListener('submit', (e) => {
             e.preventDefault();
             performLogin(els.login.url.value, els.login.user.value, els.login.pass.value);
@@ -852,14 +879,15 @@ window.addEventListener('popstate', function () {
             els.modal.btnPlay.onclick = null;
         }
 
-        function openModal(info, baseItem, type, episodesData = null) {
+        function openModal(info, baseItem, type, episodesData = null, isRefresh = false) {
             const id = baseItem.stream_id || baseItem.series_id;
             const isFav = state.cache.favorites[type]?.some(f => (f.stream_id || f.series_id) == id);
             
             els.modal.btnFav.innerHTML = isFav ? '<i class="fas fa-heart text-red-500"></i>' : '<i class="far fa-heart"></i>';
             els.modal.btnFav.onclick = () => {
                 toggleFavorite(type, baseItem);
-                openModal(info, baseItem, type, episodesData); 
+                // We pass "true" here so the modal knows we are just refreshing the heart button!
+                openModal(info, baseItem, type, episodesData, true); 
             };
 
             els.modal.title.textContent = info.name || info.title || baseItem.name || 'Unknown';
@@ -879,11 +907,18 @@ window.addEventListener('popstate', function () {
                         playMedia(baseItem.stream_id, 'vod', baseItem);
                     });
                 };
-                setTimeout(() => els.modal.btnPlay.focus(), 100);
+                
+                // ONLY force focus onto the Play button if we just opened the movie freshly
+                if (!isRefresh) {
+                    setTimeout(() => els.modal.btnPlay.focus(), 100);
+                }
             } else if (type === 'series') {
                 els.modal.btnPlay.classList.add('hidden');
                 els.modal.seriesData.classList.remove('hidden');
-                renderSeriesEpisodes(episodesData, baseItem);
+                
+                if (!isRefresh) {
+                    renderSeriesEpisodes(episodesData, baseItem);
+                }
             }
         }
 
@@ -1210,7 +1245,7 @@ window.addEventListener('popstate', function () {
                 autoplay: true,
                 controls: true,
                 fluid: false,
-                sources: [{ src: streamUrl, type: type === streamUrl.includes('.m3u8') ? 'application/x-mpegURL' : 'video/mp4' }]
+                sources: [{ src: streamUrl, type: type === 'live' ? 'application/x-mpegURL' : 'video/mp4' }]
             });
 
             if(startTime > 0) {
@@ -1268,89 +1303,72 @@ window.addEventListener('popstate', function () {
 
         // --- Spatial Navigation (Arrow Keys) ---
         function setupKeyboardNavigation() {
-            document.addEventListener('keydown', (e) => {
-                const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape', 'Backspace'];
-                if(!keys.includes(e.key)) return;
 
-                const active = document.activeElement;
-                const isInput = active.tagName === 'INPUT' || active.tagName === 'TEXTAREA';
-                
-                if (isInput && ['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-                
-                e.preventDefault();
+    document.addEventListener('keydown', function(e) {
 
-                if (e.key === 'Escape' || e.key === 'Backspace') {
-                    if (isInput) active.blur();
-                    else goBack();
-                    return;
-                }
+       const keyMap = {
 
-                if (e.key === 'Enter') {
-                    if(active && active.click) active.click();
-                    return;
-                }
+37:'ArrowLeft',
+38:'ArrowUp',
+39:'ArrowRight',
+40:'ArrowDown',
 
-                const focusables = Array.from(document.querySelectorAll('.screen.active .focusable:not(.hidden)'));
-                let scope = document.querySelector('.screen.active');
-                if(!els.modal.main.classList.contains('hidden')) scope = els.modal.main;
-                if(!els.resume.main.classList.contains('hidden')) scope = els.resume.main;
-                
-                const validFocusables = Array.from(scope.querySelectorAll('.focusable'));
-                if (validFocusables.length === 0) return;
+13:'Enter',
 
-                if (!validFocusables.includes(active)) {
-                    validFocusables[0].focus();
-                    return;
-                }
+10009:'Back',
+10182:'Back',
 
-                const currentRect = active.getBoundingClientRect();
-                let bestMatch = null;
-                let minDistance = Infinity;
+415:'MediaPlay',
+19:'MediaPause'
 
-                validFocusables.forEach(el => {
-                    if (el === active) return;
-                    const rect = el.getBoundingClientRect();
-                    
-                    if(rect.width === 0 || rect.height === 0) return;
+};
 
-                    let dx = 0, dy = 0, isCorrectDirection = false;
+        let key = keyMap[e.keyCode] || e.key;
 
-                    if (e.key === 'ArrowRight' && rect.left >= currentRect.right - 10) {
-                        isCorrectDirection = true;
-                        dx = rect.left - currentRect.right;
-                        dy = (rect.top + rect.bottom) / 2 - (currentRect.top + currentRect.bottom) / 2;
-                    } else if (e.key === 'ArrowLeft' && rect.right <= currentRect.left + 10) {
-                        isCorrectDirection = true;
-                        dx = currentRect.left - rect.right;
-                        dy = (rect.top + rect.bottom) / 2 - (currentRect.top + currentRect.bottom) / 2;
-                    } else if (e.key === 'ArrowDown' && rect.top >= currentRect.bottom - 10) {
-                        isCorrectDirection = true;
-                        dy = rect.top - currentRect.bottom;
-                        dx = (rect.left + rect.right) / 2 - (currentRect.left + currentRect.right) / 2;
-                    } else if (e.key === 'ArrowUp' && rect.bottom <= currentRect.top + 10) {
-                        isCorrectDirection = true;
-                        dy = currentRect.top - rect.bottom;
-                        dx = (rect.left + rect.right) / 2 - (currentRect.left + currentRect.right) / 2;
-                    }
+        if (!key) return;
 
-                    if (isCorrectDirection) {
-                        const dist = e.key.includes('Up') || e.key.includes('Down') 
-                                    ? Math.abs(dy) * 1 + Math.abs(dx) * 2 
-                                    : Math.abs(dx) * 1 + Math.abs(dy) * 5;
-                        
-                        if (dist < minDistance) {
-                            minDistance = dist;
-                            bestMatch = el;
-                        }
-                    }
-                });
+        const active = document.activeElement;
+        const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
 
-                if (bestMatch) {
-                    bestMatch.focus();
-                    bestMatch.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-                }
-            });
+        if (key === 'Back') {
+            if (!isInput) goBack();
+            return;
         }
+
+        if (key === 'Enter') {
+            if (active && typeof active.click === 'function') {
+                active.click();
+            }
+            return;
+        }
+
+        if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) return;
+
+        e.preventDefault();
+
+        const focusables = Array.from(document.querySelectorAll('.screen.active .focusable'));
+        if (focusables.length === 0) return;
+
+        if (!focusables.includes(active)) {
+            focusables[0].focus();
+            return;
+        }
+
+        const currentIndex = focusables.indexOf(active);
+
+        let nextIndex = currentIndex;
+
+        if (key === 'ArrowRight' || key === 'ArrowDown') {
+            nextIndex = (currentIndex + 1) % focusables.length;
+        }
+
+        if (key === 'ArrowLeft' || key === 'ArrowUp') {
+            nextIndex = (currentIndex - 1 + focusables.length) % focusables.length;
+        }
+
+        focusables[nextIndex].focus();
+    });
+}
     </script>
 </body>
 </html>
